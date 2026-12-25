@@ -72,11 +72,11 @@ def get_events():
 
 def parse_numbers(attrs):
     joined = " ".join(str(v) for v in attrs.values() if v is not None)
-    found = {}
     patterns = {
         "row": r"(?:row|rada|r)[\s_:#-]*(\d+)",
         "seat": r"(?:seat|place|number|chair|sedadlo|s)[\s_:#-]*(\d+)",
     }
+    found = {}
     for key, pattern in patterns.items():
         match = re.search(pattern, joined, re.I)
         if match:
@@ -189,10 +189,10 @@ def main():
                 currently_matching.add(key)
                 pair_text = ", ".join(f"row {r}, seats {a}-{b}" for r, a, b in pairs)
                 message = (
-                    "🎬 DUNE: PART THREE — IMAX FLORA\\n"
-                    f'Screening: {event["datetime"]} (Prague time)\\n'
-                    f"Matching adjacent seats: {pair_text}\\n"
-                    f'Book now: {event["booking"]}\\n\\n'
+                    "🎬 DUNE: PART THREE — IMAX FLORA\n"
+                    f'Screening: {event["datetime"]} (Prague time)\n'
+                    f"Matching adjacent seats: {pair_text}\n"
+                    f'Book now: {event["booking"]}\n\n'
                     "Availability can change quickly. Confirm the seats on Cinema City's page."
                 )
                 if key not in previous:
