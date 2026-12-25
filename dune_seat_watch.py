@@ -61,11 +61,17 @@ def get_events():
             event_id = str(event.get("presentationCode") or event.get("id") or "")
             if not event_id:
                 continue
+            launch_link = (event.get("bookingRouterLaunchLink")
+                           or event.get("bookingLink")
+                           or event.get("bookingUrl"))
             results.append({
                 "id": event_id,
                 "datetime": dt.isoformat(),
-                "auditorium": event.get("auditorium", "IMAX"),
-                "booking": BOOKING_BASE + event_id,
+                "auditorium": event.get("auditoriumTinyName") or event.get("auditorium") or "IMAX",
+                "booking": launch_link or (BOOKING_BASE + event_id),
+                "booking_link_source": "API" if launch_link else "fallback",
+                "availability_ratio": event.get("availabilityRatio"),
+                "api_fields": sorted(event.keys()),
                 "film": film.get("name", "Duna: část třetí"),
             })
     return sorted(results, key=lambda x: x["datetime"])
@@ -170,6 +176,14 @@ def main():
         try:
             events = get_events()
             print(f"Found {len(events)} matching future IMAX screenings.")
+            if events:
+                print("Example event diagnostics:", json.dumps({
+                    "api_fields": events[0]["api_fields"],
+                    "booking_link_source": events[0]["booking_link_source"],
+                    "booking": events[0]["booking"],
+                    "availability_ratio": events[0]["availability_ratio"],
+                    "auditorium": events[0]["auditorium"],
+                }, ensure_ascii=False))
             for event in events:
                 try:
                     pairs, count, samples = inspect_seat_map(page, event)
@@ -177,7 +191,7 @@ def main():
                     any_inconclusive = True
                     print(f'{event["datetime"]}: seat-map check failed: {exc}')
                     continue
-                print(f'{event["datetime"]}: examined {count} possible seat elements; {len(pairs)} matching pairs.')
+                print(f'{event["datetime"]}: booking source={event["booking_link_source"]}; URL={event["booking"]}; auditorium={event["auditorium"]}; availabilityRatio={event["availability_ratio"]}; examined {count} seat elements; {len(pairs)} matching pairs.')
                 if count == 0:
                     any_inconclusive = True
                     print("  No seat elements detected; the site layout/API may have changed.")
