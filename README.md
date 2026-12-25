@@ -1,88 +1,33 @@
-# Cinema City — Dune IMAX seat watcher
+# Dune: Part Three — IMAX seat watcher
 
-Monitors **Cinema City Praha Flora / IMAX** for *Dune: Part Three* and looks for:
-- two adjacent seats in the same row
-- rows 9, 10, 11 or 12
-- seat numbers 6–16 (so a valid pair is e.g. 8–9 or 15–16)
-- screening start before 21:00, Prague local time
+Checks Cinema City Praha Flora for future IMAX screenings of Dune: Part Three and looks for two adjacent seats in rows 9–12, with both seat numbers between 6 and 16, for screenings starting before 21:00 Prague time.
 
-It checks every 10 minutes by default. It does **not** buy tickets or reserve seats.
+## Important limitations — read before relying on alerts
 
-## Important limitation
+- This is a best-effort watcher, not an official Cinema City integration.
+- The API identifiers (`SITE_ID` and `CINEMA_ID`) and seat-map parser were inherited from the earlier draft and have **not yet been verified against a live screening**.
+- Cinema City may change its API, booking links, or seat-map markup. A successful workflow run does not by itself prove the seat parser is correctly interpreting availability.
+- Do not buy based only on the notification. Open the booking link and confirm the seats are still available.
+- The workflow checks once per run. GitHub Actions schedule times are approximate and can be delayed.
+- The first run may take several minutes because it installs Chromium.
 
-Cinema City's public showtime API is documented in the script. The seat map itself is a dynamic web app and its exact HTML/availability labels can change. This script uses Playwright and common seat-map labels, but its first run must be validated against the live booking page. If it reports that no seat-map elements or no recognizable available seats were found, the site has changed its markup and the seat parser needs a small adjustment. It deliberately does not treat unknown seats as free.
+## GitHub setup
 
-## Install
+1. Keep the repository public if you want to avoid consuming the standard GitHub Actions minutes allowance for a private repository. Public source code is visible to everyone. The Telegram bot token remains stored as an encrypted GitHub Actions secret and must never be committed to the repository.
+2. In **Settings → Secrets and variables → Actions**, add:
+   - `TELEGRAM_BOT_TOKEN`
+   - `TELEGRAM_CHAT_ID`
+3. In **Actions**, enable workflows if GitHub asks.
+4. Run **Dune IMAX seat watcher → Run workflow** once manually.
+5. Open that run and inspect the log output. The script prints the number of detected seat elements and diagnostic samples when it cannot identify seats. Do not rely on automated notifications until a real screening has been checked and the parser's interpretation has been independently confirmed.
+6. **The uploaded workflow is manual-only on purpose.** Once the live seat-map parser is verified, add the 30-minute schedule (`schedule: - cron: "*/30 * * * *"`) under `on:`. This avoids starting unverified automated checks.
 
-Requires Python 3.10+.
+## Files
 
-```bash
-python -m venv .venv
-# macOS / Linux:
-source .venv/bin/activate
-# Windows PowerShell:
-# .venv\Scripts\Activate.ps1
+- `dune_seat_watch.py` — performs one check and exits.
+- `.github/workflows/dune-seat-watch.yml` — manual and 30-minute scheduled workflow.
+- `requirements.txt` — Python dependencies.
 
-pip install -r requirements.txt
-playwright install chromium
-```
+## Security
 
-## Run
-
-```bash
-python dune_seat_watch.py
-```
-
-Default polling interval is 10 minutes. To use a different interval:
-
-```bash
-POLL_SECONDS=300 python dune_seat_watch.py
-```
-
-On Windows PowerShell:
-
-```powershell
-$env:POLL_SECONDS="300"
-python .\dune_seat_watch.py
-```
-
-Keep the terminal open while monitoring. The script stores event IDs already alerted about in `dune_watch_state.json`.
-
-## Telegram alerts (optional)
-
-1. Create a Telegram bot with **@BotFather** and copy its token.
-2. Send the bot a message, then obtain your chat ID (for example via `https://api.telegram.org/bot<TOKEN>/getUpdates`).
-3. Set environment variables before starting the script:
-
-macOS / Linux:
-```bash
-export TELEGRAM_BOT_TOKEN="your-bot-token"
-export TELEGRAM_CHAT_ID="your-chat-id"
-python dune_seat_watch.py
-```
-
-Windows PowerShell:
-```powershell
-$env:TELEGRAM_BOT_TOKEN="your-bot-token"
-$env:TELEGRAM_CHAT_ID="your-chat-id"
-python .\dune_seat_watch.py
-```
-
-Without Telegram settings, it prints alerts in the terminal and uses macOS desktop notifications where available.
-
-## Notes
-
-- Cinema City may rate-limit automated requests; the default interval is intentionally conservative.
-- A match is an alert, not a held reservation. Open the booking link immediately and verify the seats before payment.
-- If the seat parser does not recognize the current seat map, run with `HEADLESS=0` to see the browser:
-
-macOS / Linux:
-```bash
-HEADLESS=0 python dune_seat_watch.py
-```
-
-Windows PowerShell:
-```powershell
-$env:HEADLESS="0"
-python .\dune_seat_watch.py
-```
+Never put the Telegram token in source code, README, screenshots, or chat messages. If a token is ever exposed, revoke it with BotFather and replace the GitHub secret.
