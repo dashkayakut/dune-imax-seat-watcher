@@ -2,6 +2,10 @@ name: Dune IMAX seat watcher
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - "dune_seat_watch.py"
+      - ".github/workflows/dune-seat-watch.yml"
 
 permissions:
   contents: read
