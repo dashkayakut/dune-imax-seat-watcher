@@ -5,10 +5,10 @@ Checks Cinema City Praha Flora for future IMAX screenings of Dune: Part Three an
 ## Important limitations — read before relying on alerts
 
 - This is a best-effort watcher, not an official Cinema City integration.
-- The API identifiers (`SITE_ID` and `CINEMA_ID`) and seat-map parser were inherited from the earlier draft and have **not yet been verified against a live screening**.
+- The API identifiers (`SITE_ID` and `CINEMA_ID`) and seat-map parser have **not yet been verified against a live screening**.
 - Cinema City may change its API, booking links, or seat-map markup. A successful workflow run does not by itself prove the seat parser is correctly interpreting availability.
 - Do not buy based only on the notification. Open the booking link and confirm the seats are still available.
-- The workflow checks once per run. GitHub Actions schedule times are approximate and can be delayed.
+- The workflow currently checks once per manual run. It is not yet scheduled.
 - The first run may take several minutes because it installs Chromium.
 
 ## GitHub setup
@@ -20,12 +20,12 @@ Checks Cinema City Praha Flora for future IMAX screenings of Dune: Part Three an
 3. In **Actions**, enable workflows if GitHub asks.
 4. Run **Dune IMAX seat watcher → Run workflow** once manually.
 5. Open that run and inspect the log output. The script prints the number of detected seat elements and diagnostic samples when it cannot identify seats. Do not rely on automated notifications until a real screening has been checked and the parser's interpretation has been independently confirmed.
-6. **The uploaded workflow is manual-only on purpose.** Once the live seat-map parser is verified, add the 30-minute schedule (`schedule: - cron: "*/30 * * * *"`) under `on:`. This avoids starting unverified automated checks.
+6. **The workflow is manual-only on purpose.** Once the live seat-map parser is verified, add the 30-minute schedule (`schedule: - cron: "*/30 * * * *"`) under `on:`. This avoids starting unverified automated checks.
 
 ## Files
 
 - `dune_seat_watch.py` — performs one check and exits.
-- `.github/workflows/dune-seat-watch.yml` — manual and 30-minute scheduled workflow.
+- `.github/workflows/dune-seat-watch.yml` — manual-only workflow.
 - `requirements.txt` — Python dependencies.
 
 ## Security
