@@ -95,12 +95,39 @@ def parse_numbers(attrs):
     return found
 
 def inspect_seat_map(page, event):
+    requests_seen = []
+    def record_request(request):
+        url = request.url
+        if any(word in url.lower() for word in ("seat", "booking", "event", "map", "plan", "allocation", "api")):
+            requests_seen.append({"method": request.method, "url": url[:500]})
+    page.on("request", record_request)
     page.goto(event["booking"], wait_until="domcontentloaded", timeout=60000)
     try:
         page.wait_for_load_state("networkidle", timeout=15000)
     except PlaywrightTimeout:
         pass
-    page.wait_for_timeout(3000)
+    page.wait_for_timeout(10000)
+    if os.getenv("DIAGNOSTIC", "0") == "1":
+        Path("diagnostic").mkdir(exist_ok=True)
+        page.screenshot(path="diagnostic/booking-page.png", full_page=True)
+        Path("diagnostic/booking-page.html").write_text(page.content(), encoding="utf-8")
+        details = page.evaluate("""() => ({
+          url: location.href, title: document.title,
+          body: (document.body?.innerText || '').slice(0, 2500),
+          iframes: [...document.querySelectorAll('iframe')].map(x => ({src:x.src, title:x.title})),
+          counts: {
+            seatClass: document.querySelectorAll('[class*="seat" i]').length,
+            seatId: document.querySelectorAll('[id*="seat" i]').length,
+            svg: document.querySelectorAll('svg').length,
+            canvas: document.querySelectorAll('canvas').length,
+            buttons: document.querySelectorAll('button').length
+          }
+        })""")
+        print("VISUAL_DIAGNOSTIC:", json.dumps({
+          "page": details,
+          "frames": [frame.url for frame in page.frames],
+          "requests": requests_seen[:100]
+        }, ensure_ascii=False))
     data = page.evaluate("""() => {
       const nodes = [...document.querySelectorAll(
         '[class*="seat"], [id*="seat"], [data-seat], [aria-label*="seat" i], [title*="seat" i], [class*="place"]'
@@ -184,6 +211,9 @@ def main():
                     "availability_ratio": events[0]["availability_ratio"],
                     "auditorium": events[0]["auditorium"],
                 }, ensure_ascii=False))
+            if os.getenv("DIAGNOSTIC", "0") == "1":
+                events = events[:1]
+                print("DIAGNOSTIC MODE: inspecting only the first screening; no Telegram alerts.")
             for event in events:
                 try:
                     pairs, count, samples = inspect_seat_map(page, event)
@@ -197,7 +227,7 @@ def main():
                     print("  No seat elements detected; the site layout/API may have changed.")
                 if count and not pairs and samples:
                     print("  Diagnostic samples:", json.dumps(samples[:3], ensure_ascii=False))
-                if not pairs:
+                if not pairs or os.getenv("DIAGNOSTIC", "0") == "1":
                     continue
                 key = event["id"]
                 currently_matching.add(key)
@@ -220,7 +250,7 @@ def main():
 
     # Retain previous alert state if the scan was inconclusive; otherwise a temporary
     # page/API failure could cause repeated alerts on the next successful run.
-    if not any_inconclusive:
+    if not any_inconclusive and os.getenv("DIAGNOSTIC", "0") != "1":
         save_state(currently_matching)
     print("Check finished.")
 
